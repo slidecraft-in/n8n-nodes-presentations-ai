@@ -11,6 +11,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,6 +32,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The published package ships no runtime dependencies; fail if one with a
+      # known high/critical advisory is ever added.
+      - name: Audit shipped dependencies
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Run lint
         run: npm run lint
 
@@ -37,3 +45,11 @@ jobs:
 
       - name: Run build
         run: npm run build
+
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
